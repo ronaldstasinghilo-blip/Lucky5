@@ -1,0 +1,1658 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Lucky 5 AI Office</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      font-family: 'Inter', sans-serif;
+      background: #1c1512;
+      color: #f6ede4;
+      margin: 0;
+      padding: 0;
+      overflow-x: hidden;
+    }
+
+    /* Cozy warm scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #261c17; }
+    ::-webkit-scrollbar-thumb { background: #6b4e3d; border-radius: 999px; }
+
+    /* Agent subtle idle breathing / active typing bounce */
+    @keyframes idleFloat {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-1.8px); }
+    }
+    @keyframes activeBounce {
+      0%, 100% { transform: translateY(0px) scale(1); }
+      50% { transform: translateY(-4px) scale(1.03); }
+    }
+    @keyframes bubblePop {
+      0% { opacity: 0; transform: translateY(6px) scale(0.92); }
+      100% { opacity: 1; transform: translateY(0px) scale(1); }
+    }
+    @keyframes pulseGlow {
+      0%, 100% { opacity: 0.45; }
+      50% { opacity: 0.85; }
+    }
+    @keyframes sunDust {
+      0%, 100% { opacity: 0.18; }
+      50% { opacity: 0.30; }
+    }
+
+    .agent-idle { animation: idleFloat 3.4s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+    .agent-working { animation: activeBounce 0.55s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+    .lamp-glow { animation: pulseGlow 3s ease-in-out infinite; }
+    .sunbeam { animation: sunDust 5s ease-in-out infinite; }
+    .bubble-active { animation: bubblePop 0.25s ease-out forwards; }
+
+    .desk-hit { cursor: pointer; transition: filter 0.2s ease; }
+    .desk-hit:hover { filter: brightness(1.08); }
+    .desk-selected .selection-ring { opacity: 1 !important; }
+
+    /* Hide scrollbar for horizontal chips on mobile */
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    /* Glassy warm panels */
+    .wood-panel {
+      background: linear-gradient(180deg, rgba(46, 34, 27, 0.96), rgba(34, 24, 19, 0.98));
+      border: 1px solid rgba(196, 148, 102, 0.22);
+    }
+
+    /* Living isometric autonomous canvas */
+    #isoCanvasWrap {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 920 / 560;
+      background: #18110e;
+      overflow: hidden;
+      touch-action: pan-y;
+    }
+    #isoCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: pointer;
+    }
+
+    /* ===== MEETING ROOM (ZOOM-STYLE) ===== */
+    @keyframes speakerPulse {
+      0%, 100% { box-shadow: 0 0 0 2px #22c55e, 0 0 18px rgba(34, 197, 94, 0.45); }
+      50% { box-shadow: 0 0 0 3px #4ade80, 0 0 28px rgba(74, 222, 128, 0.72); }
+    }
+    @keyframes waveBar {
+      0%, 100% { height: 5px; }
+      50% { height: 18px; }
+    }
+    @keyframes micPulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.65); }
+      70% { box-shadow: 0 0 0 12px rgba(239, 68, 68, 0); }
+    }
+    .tile-speaking {
+      border-color: #22c55e !important;
+      animation: speakerPulse 1.3s ease-in-out infinite;
+    }
+    .waveform-bar {
+      width: 3px;
+      height: 5px;
+      border-radius: 999px;
+      background: #4ade80;
+      display: inline-block;
+    }
+    .tile-speaking .waveform-bar {
+      animation: waveBar 0.7s ease-in-out infinite;
+    }
+    .tile-speaking .waveform-bar:nth-child(2) { animation-delay: 0.15s; }
+    .tile-speaking .waveform-bar:nth-child(3) { animation-delay: 0.3s; }
+    .tile-speaking .waveform-bar:nth-child(4) { animation-delay: 0.1s; }
+    .mic-listening {
+      animation: micPulse 1.4s infinite;
+      background: #dc2626 !important;
+      border-color: #f87171 !important;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- TOP BAR -->
+  <header class="sticky top-0 z-30 wood-panel border-b border-amber-900/40 px-3 py-2.5 sm:px-5 shadow-lg">
+    <div class="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-2">
+      <!-- Brand -->
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-500 to-orange-700 flex items-center justify-center shadow-md shrink-0 border border-amber-300/40">
+          <span class="text-lg leading-none">🏢</span>
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-sm sm:text-base font-extrabold tracking-tight text-amber-50 truncate">Lucky 5 AI Office</h1>
+          <div class="flex items-center gap-1.5">
+            <span id="statusDot" class="w-2 h-2 rounded-full bg-rose-400 inline-block"></span>
+            <span id="statusText" class="text-[11px] font-medium text-amber-200/80 truncate">API Key Required</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Primary View Switcher: Office vs Meeting Room -->
+      <div class="bg-[#1b130f] p-0.5 rounded-xl border border-amber-900/50 flex items-center text-[11px] sm:text-xs font-bold order-3 sm:order-2 w-full sm:w-auto justify-center">
+        <button id="viewOfficeBtn" onclick="switchView('office')" class="flex-1 sm:flex-initial px-3 py-1.5 rounded-lg transition-all bg-amber-600 text-white shadow flex items-center justify-center gap-1.5">
+          <span>🏢</span><span>Office View</span>
+        </button>
+        <button id="viewMeetingBtn" onclick="switchView('meeting')" class="flex-1 sm:flex-initial px-3 py-1.5 rounded-lg transition-all text-amber-200/75 hover:text-amber-100 flex items-center justify-center gap-1.5">
+          <span>📹</span><span>Meeting Room</span>
+        </button>
+      </div>
+
+      <!-- Mode Toggle & Settings -->
+      <div class="flex items-center gap-2 shrink-0 order-2 sm:order-3">
+        <div id="officeModeToggle" class="bg-[#1b130f] p-0.5 rounded-xl border border-amber-900/50 flex items-center text-[11px] font-semibold">
+          <button id="modeSingleBtn" onclick="setMode('single')" class="px-2.5 py-1.5 rounded-lg transition-all bg-amber-600 text-white shadow">
+            Single
+          </button>
+          <button id="modeTeamBtn" onclick="setMode('team')" class="px-2.5 py-1.5 rounded-lg transition-all text-amber-200/75 hover:text-amber-100">
+            Team 5
+          </button>
+        </div>
+
+        <button onclick="openSettings()" aria-label="Settings" class="w-9 h-9 rounded-xl bg-[#2a1f19] hover:bg-[#3a2a21] border border-amber-800/60 flex items-center justify-center text-amber-200 transition active:scale-95">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN WORKSPACE (OFFICE VIEW) -->
+  <main id="officeView" class="flex-1 w-full max-w-6xl mx-auto p-3 sm:p-4 flex flex-col lg:flex-row gap-3.5">
+    <!-- LEFT / TOP: LIVING ISOMETRIC 2D OFFICE -->
+    <section class="w-full lg:w-[58%] flex flex-col gap-2.5">
+      <div class="rounded-2xl wood-panel shadow-2xl overflow-hidden border border-amber-700/30">
+        <!-- Office Toolbar -->
+        <div class="px-3 py-2 bg-[#231914] border-b border-amber-900/40 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
+            <span class="font-bold text-amber-100 truncate">Living Isometric Office</span>
+            <span id="autonomousStatus" class="hidden sm:inline text-amber-300/70">• Autonomous</span>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button id="autonomousBtn" onclick="toggleAutonomous()" class="px-2.5 py-1 rounded-lg bg-emerald-700/80 hover:bg-emerald-600 text-white font-semibold border border-emerald-500/40 transition active:scale-95">
+              🤖 Auto: ON
+            </button>
+            <button onclick="callOfficeHuddle()" class="px-2.5 py-1 rounded-lg bg-amber-600/90 hover:bg-amber-500 text-white font-semibold border border-amber-400/40 transition active:scale-95">
+              📢 Call Team Meeting
+            </button>
+          </div>
+        </div>
+
+        <!-- Living Canvas -->
+        <div id="isoCanvasWrap">
+          <canvas id="isoCanvas" width="920" height="560"></canvas>
+        </div>
+
+        <!-- AGENT SELECTOR CHIPS BAR -->
+        <div class="bg-[#231914] border-t border-amber-900/40 px-2.5 py-2 overflow-x-auto no-scrollbar">
+          <div id="agentChips" class="flex items-center gap-2 min-w-max"></div>
+        </div>
+      </div>
+
+      <!-- QUICK PROMPT STARTER CHIPS -->
+      <div class="flex flex-col gap-1.5">
+        <span class="text-[11px] font-semibold uppercase tracking-wider text-amber-300/70 px-1">Quick Prompts (Taglish)</span>
+        <div class="flex gap-2 overflow-x-auto no-scrollbar pb-1">
+          <button onclick="useQuickPrompt('Gumawa ng assignment outline para sa research paper tungkol sa climate change.')" class="shrink-0 px-3 py-1.5 rounded-full bg-[#2b1f18] hover:bg-[#3a2a21] border border-amber-800/50 text-xs text-amber-100 transition active:scale-95">
+            📝 Gumawa ng assignment outline
+          </button>
+          <button onclick="useQuickPrompt('Magbigay ng poster layout idea at color palette para sa school tech fair (A4 vertical).')" class="shrink-0 px-3 py-1.5 rounded-full bg-[#2b1f18] hover:bg-[#3a2a21] border border-amber-800/50 text-xs text-amber-100 transition active:scale-95">
+            🎨 Magbigay ng poster layout idea
+          </button>
+          <button onclick="useQuickPrompt('Gumawa ng 5-day study schedule para hindi ako mag-cram bago ang exams.')" class="shrink-0 px-3 py-1.5 rounded-full bg-[#2b1f18] hover:bg-[#3a2a21] border border-amber-800/50 text-xs text-amber-100 transition active:scale-95">
+            📅 Gumawa ng study schedule
+          </button>
+          <button onclick="useQuickPrompt('I-research ang topic na Renewable Energy at bigyan ako ng 3 key facts na madaling tandaan.')" class="shrink-0 px-3 py-1.5 rounded-full bg-[#2b1f18] hover:bg-[#3a2a21] border border-amber-800/50 text-xs text-amber-100 transition active:scale-95">
+            🔍 I-research ang topic
+          </button>
+          <button onclick="useQuickPrompt('Ayusin ang code error: Uncaught TypeError Cannot read properties of null sa JavaScript.')" class="shrink-0 px-3 py-1.5 rounded-full bg-[#2b1f18] hover:bg-[#3a2a21] border border-amber-800/50 text-xs text-amber-100 transition active:scale-95">
+            💻 Ayusin ang code error
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- RIGHT / BOTTOM: CHAT & AGENT OUTPUT PANEL -->
+    <section class="w-full lg:w-[42%] flex flex-col rounded-2xl wood-panel shadow-2xl border border-amber-700/30 overflow-hidden h-[430px] sm:h-[480px] lg:h-[600px]">
+      <!-- Panel Header -->
+      <div id="chatHeader" class="px-3.5 py-2.5 bg-[#291e18] border-b border-amber-900/40 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div id="chatAvatar" class="w-8 h-8 rounded-full flex items-center justify-center text-white font-bold text-sm shadow shrink-0">T</div>
+          <div class="min-w-0">
+            <h2 id="chatTitle" class="text-sm font-bold text-amber-50 truncate">Troy</h2>
+            <p id="chatSubtitle" class="text-[11px] text-amber-200/75 truncate">Assignment Analyzer & Maker</p>
+          </div>
+        </div>
+        <button onclick="clearChat()" class="text-[11px] font-medium px-2.5 py-1 rounded-lg bg-[#1d1511] hover:bg-[#36261d] text-amber-200/80 border border-amber-900/40 transition">
+          Clear
+        </button>
+      </div>
+
+      <!-- Messages Feed -->
+      <div id="chatFeed" class="flex-1 overflow-y-auto p-3 sm:p-4 space-y-3 bg-[#1d1511]/60">
+        <!-- Populated by JS -->
+      </div>
+
+      <!-- Input Box -->
+      <form id="chatForm" onsubmit="handleSend(event)" class="p-2.5 bg-[#291e18] border-t border-amber-900/40 flex items-end gap-2">
+        <textarea
+          id="userInput"
+          rows="1"
+          placeholder="Mag-type ng task para sa Lucky 5..."
+          class="flex-1 resize-none rounded-xl bg-[#18110e] border border-amber-800/50 focus:border-amber-500 focus:outline-none px-3 py-2.5 text-sm text-amber-50 placeholder-amber-200/40 max-h-28"
+          oninput="autoGrow(this)"
+          onkeydown="handleEnter(event)"
+        ></textarea>
+        <button id="sendBtn" type="submit" class="h-[42px] px-4 rounded-xl bg-gradient-to-br from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 text-white font-semibold text-sm shadow-lg transition active:scale-95 shrink-0 flex items-center gap-1.5">
+          <span>Send</span>
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/>
+          </svg>
+        </button>
+      </form>
+    </section>
+
+  </main>
+
+  <!-- MEETING ROOM VIEW (ZOOM-STYLE) -->
+  <section id="meetingView" class="hidden flex-1 w-full bg-[#111318] flex-col">
+    <!-- Meeting Top Strip -->
+    <div class="px-3 sm:px-5 py-2 bg-[#161920] border-b border-slate-800 flex items-center justify-between gap-2 text-xs">
+      <div class="flex items-center gap-2 min-w-0">
+        <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse shrink-0"></span>
+        <span class="font-bold text-slate-100 truncate">Lucky 5 Sync Meeting</span>
+        <span class="hidden sm:inline text-slate-400">• 6 Participants</span>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <span id="meetingTimer" class="font-mono text-slate-300 bg-slate-800/80 px-2 py-0.5 rounded-md">00:00</span>
+        <button onclick="toggleTranscript()" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold border border-slate-700 transition">
+          💬 Transcript
+        </button>
+      </div>
+    </div>
+
+    <!-- Main Video Grid + Optional Collapsible Transcript Drawer -->
+    <div class="flex-1 flex flex-col lg:flex-row relative overflow-hidden">
+      <!-- Video Grid Column -->
+      <div class="flex-1 p-2.5 sm:p-4 flex flex-col justify-between gap-3 overflow-y-auto">
+        <!-- 6-Tile Responsive Grid -->
+        <div id="meetingGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3.5 max-w-5xl w-full mx-auto">
+          <!-- Populated dynamically by JS -->
+        </div>
+
+        <!-- Live Subtitle / Caption Bar -->
+        <div class="max-w-4xl w-full mx-auto bg-black/75 backdrop-blur-md border border-slate-700/80 rounded-2xl px-4 py-3 shadow-2xl min-h-[64px] flex items-center gap-3">
+          <div id="captionAvatar" class="w-8 h-8 rounded-full bg-emerald-600 text-white font-bold text-xs flex items-center justify-center shrink-0 shadow">5</div>
+          <div class="min-w-0 flex-1">
+            <p id="captionSpeaker" class="text-[11px] font-bold uppercase tracking-wider text-emerald-400">Lucky 5 Meeting Ready</p>
+            <p id="captionText" class="text-xs sm:text-sm text-slate-100 leading-snug">I-tap ang Mic button para magsalita, o i-click ang "Ask Everyone" para mag-sync sina Max, Troy, Zia, Alex, at Drew!</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Collapsible Transcript / Chat Drawer -->
+      <aside id="transcriptDrawer" class="hidden w-full lg:w-[340px] bg-[#161920] border-t lg:border-t-0 lg:border-l border-slate-800 flex-col max-h-[300px] lg:max-h-none">
+        <div class="px-3.5 py-2.5 border-b border-slate-800 flex items-center justify-between">
+          <span class="text-xs font-bold text-slate-200">Meeting Transcript</span>
+          <button onclick="toggleTranscript()" class="text-slate-400 hover:text-white text-sm px-1.5">✕</button>
+        </div>
+        <div id="meetingFeed" class="flex-1 overflow-y-auto p-3 space-y-2.5 text-xs"></div>
+      </aside>
+    </div>
+
+    <!-- Bottom Meeting Input + Controls Bar -->
+    <div class="bg-[#161920] border-t border-slate-800 px-3 py-2.5 sm:px-5 space-y-2.5">
+      <!-- Quick Meeting Input Bar -->
+      <form onsubmit="handleMeetingSend(event)" class="max-w-4xl mx-auto flex items-center gap-2">
+        <input
+          id="meetingInput"
+          type="text"
+          placeholder="Mag-type o magsalita para sa buong Lucky 5 team..."
+          class="flex-1 rounded-xl bg-[#0d1016] border border-slate-700 focus:border-emerald-500 focus:outline-none px-3.5 py-2.5 text-sm text-slate-100 placeholder-slate-400"
+        />
+        <button id="meetingSendBtn" type="submit" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold shadow transition active:scale-95 shrink-0">
+          Send
+        </button>
+      </form>
+
+      <!-- Zoom-style Controls Row -->
+      <div class="max-w-4xl mx-auto flex flex-wrap items-center justify-center gap-2 sm:gap-3">
+        <!-- Mic (SpeechRecognition) -->
+        <button id="micBtn" onclick="toggleMic()" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-100 text-xs font-semibold flex items-center gap-1.5 transition active:scale-95">
+          <span id="micIcon">🎤</span><span id="micLabel">Mic</span>
+        </button>
+
+        <!-- Voice Out (TTS) Toggle -->
+        <button id="ttsBtn" onclick="toggleTTS()" class="px-3.5 py-2 rounded-xl bg-emerald-700/80 hover:bg-emerald-600 border border-emerald-500/50 text-white text-xs font-semibold flex items-center gap-1.5 transition active:scale-95">
+          <span id="ttsIcon">🔊</span><span id="ttsLabel">Voice On</span>
+        </button>
+
+        <!-- Ask Everyone / Hand Raise -->
+        <button onclick="askEveryoneMeeting()" class="px-3.5 py-2 rounded-xl bg-amber-600/90 hover:bg-amber-500 border border-amber-400/50 text-white text-xs font-semibold flex items-center gap-1.5 transition active:scale-95">
+          <span>✋</span><span>Ask Everyone</span>
+        </button>
+
+        <!-- Leave / Switch back to Office -->
+        <button onclick="switchView('office')" class="px-3.5 py-2 rounded-xl bg-red-600 hover:bg-red-500 border border-red-400/50 text-white text-xs font-bold flex items-center gap-1.5 transition active:scale-95">
+          <span>Leave</span>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- SETTINGS MODAL -->
+  <div id="settingsModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+    <div class="w-full max-w-md rounded-2xl wood-panel border border-amber-600/35 shadow-2xl overflow-hidden">
+      <div class="px-5 py-4 border-b border-amber-900/40 flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-bold text-amber-50">Office Settings</h3>
+          <p class="text-xs text-amber-200/70">Ikonekta ang Live Gemini API para mabigyan ng utak ang Lucky 5</p>
+        </div>
+        <button onclick="closeSettings()" class="w-8 h-8 rounded-lg bg-[#1d1511] text-amber-200 hover:bg-[#38271f] flex items-center justify-center">✕</button>
+      </div>
+
+      <div class="p-5 space-y-4">
+        <div>
+          <label class="block text-xs font-semibold text-amber-200 mb-1.5">Google AI Studio Gemini API Key (Required)</label>
+          <input id="apiKeyInput" type="password" placeholder="AIzaSy..." class="w-full rounded-xl bg-[#18110e] border border-amber-800/60 focus:border-amber-500 focus:outline-none px-3 py-2.5 text-sm text-amber-50 placeholder-amber-200/30" />
+          <p class="text-[11px] text-amber-200/60 mt-1.5 leading-relaxed">
+            Naka-save lang ito sa <code class="text-amber-300">localStorage</code> ng phone/browser mo. Walang Demo Mode—kailangan ang key para sumagot nang live ang Lucky 5.
+          </p>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-amber-200 mb-1.5">Gemini Model</label>
+          <select id="modelSelect" class="w-full rounded-xl bg-[#18110e] border border-amber-800/60 focus:border-amber-500 focus:outline-none px-3 py-2.5 text-sm text-amber-50">
+            <option value="gemini-2.5-flash">gemini-2.5-flash (Recommended • Fast)</option>
+            <option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite (Ultra Fast)</option>
+            <option value="gemini-2.5-pro">gemini-2.5-pro (Deep Reasoning)</option>
+          </select>
+        </div>
+
+        <!-- Copy Team Prompt Helper -->
+        <div class="pt-2 border-t border-amber-900/40">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <p class="text-xs font-semibold text-amber-200">Reusable Lucky 5 Prompt</p>
+              <p class="text-[11px] text-amber-200/60">Dalhin ang buong team sa ibang AI chat.</p>
+            </div>
+            <button onclick="copyTeamPrompt()" class="px-3 py-2 rounded-xl bg-[#3a2a21] hover:bg-[#4b362a] border border-amber-700/50 text-xs font-semibold text-amber-100 transition active:scale-95 shrink-0">
+              Copy Team Prompt
+            </button>
+          </div>
+          <p id="copyToast" class="text-[11px] text-emerald-400 font-medium mt-1.5 hidden">✓ Na-copy na ang Lucky 5 Team Prompt!</p>
+        </div>
+      </div>
+
+      <div class="px-5 py-3.5 bg-[#231914] border-t border-amber-900/40 flex items-center justify-end gap-2">
+        <button onclick="closeSettings()" class="px-4 py-2 rounded-xl bg-[#18110e] hover:bg-[#32241d] text-xs font-semibold text-amber-200 border border-amber-900/50">Cancel</button>
+        <button onclick="saveSettings()" class="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-xs font-bold text-white shadow">Save Settings</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ==============================
+    // LUCKY 5 AGENT CONFIGURATION
+    // ==============================
+    const AGENTS = [
+      {
+        id: 'troy',
+        name: 'Troy',
+        role: 'Assignment Analyzer & Maker',
+        shortRole: 'Assignments',
+        shirt: '#2563eb',
+        shirtDark: '#1e3a8a',
+        badgeBg: '#1d4ed8',
+        hair: '#2b1d14',
+        skin: '#e8be9e',
+        glasses: true,
+        deskX: 255, deskY: 332,
+        idleStatus: 'Analyzing Results',
+        workingStatus: 'Drafting outline...',
+        systemPrompt: 'Ikaw si Troy, ang Assignment Analyzer & Maker ng Lucky 5 student assistant team. Kalmado, organized, at diretso sa punto ka. Sumagot sa natural na Taglish/Tagalog. Hinihimay mo ang instructions, gumagawa ng malinaw na outline, drafts, at checklist.'
+      },
+      {
+        id: 'alex',
+        name: 'Alex',
+        role: 'Project Designer & Digital Editor',
+        shortRole: 'Design & Edit',
+        shirt: '#c026d3',
+        shirtDark: '#86198f',
+        badgeBg: '#a21caf',
+        hair: '#3d2116',
+        skin: '#f0c4a0',
+        glasses: false,
+        deskX: 460, deskY: 278,
+        idleStatus: 'Designing layout',
+        workingStatus: 'Editing visuals...',
+        systemPrompt: 'Ikaw si Alex, ang Project Designer & Digital Editor ng Lucky 5 student assistant team. Creative, energetic, at mabusisi sa aesthetics. Sumagot sa natural na Taglish/Tagalog. Nagbibigay ka ng concrete visual concepts, color palettes, typography, at layout suggestions.'
+      },
+      {
+        id: 'max',
+        name: 'Max',
+        role: 'Schedule & Deadline Manager',
+        shortRole: 'Schedule',
+        shirt: '#16a34a',
+        shirtDark: '#14532d',
+        badgeBg: '#15803d',
+        hair: '#1f1916',
+        skin: '#d9a882',
+        glasses: false,
+        deskX: 665, deskY: 332,
+        idleStatus: 'Checking deadlines',
+        workingStatus: 'Updating timeline...',
+        systemPrompt: 'Ikaw si Max, ang Schedule & Deadline Manager ng Lucky 5 student assistant team. Maasahan, structured, at anti-cram coach. Sumagot sa natural na Taglish/Tagalog. Gumagawa ka ng realistic daily timelines, checklists, at study reminders.'
+      },
+      {
+        id: 'zia',
+        name: 'Zia',
+        role: 'Research & Fact-Checker',
+        shortRole: 'Research',
+        shirt: '#ea580c',
+        shirtDark: '#9a3412',
+        badgeBg: '#c2410c',
+        hair: '#241429',
+        skin: '#e7bc9a',
+        glasses: false,
+        deskX: 350, deskY: 422,
+        idleStatus: 'Fetching web content',
+        workingStatus: 'Verifying facts...',
+        systemPrompt: 'Ikaw si Zia, ang Research & Fact-Checker ng Lucky 5 student assistant team. Mausisa, matalino, at maingat sa detalye. Sumagot sa natural na Taglish/Tagalog. Nagbubuod ka ng topics, nagbibigay ng key facts, at malinaw na explanations.'
+      },
+      {
+        id: 'drew',
+        name: 'Drew',
+        role: 'Coding & Tech Expert',
+        shortRole: 'Code & Tech',
+        shirt: '#0d9488',
+        shirtDark: '#115e59',
+        badgeBg: '#0f766e',
+        hair: '#1c2026',
+        skin: '#dfb18c',
+        glasses: false,
+        deskX: 575, deskY: 422,
+        idleStatus: 'Processing Data',
+        workingStatus: 'Debugging code...',
+        systemPrompt: 'Ikaw si Drew, ang Coding & Tech Expert ng Lucky 5 student assistant team. Chill, practical, at beginner-friendly magpaliwanag sa natural na Taglish/Tagalog. Tumutulong ka sa coding, debugging, tools, at digital troubleshooting.'
+      }
+    ];
+
+    const TEAM_ORDER = ['max', 'troy', 'zia', 'alex', 'drew'];
+
+    // App State
+    let currentView = 'office'; // 'office' | 'meeting'
+    let currentMode = 'single'; // 'single' | 'team'
+    let selectedAgentId = 'troy';
+    let isBusy = false;
+    let apiKey = localStorage.getItem('lucky5_api_key') || '';
+    let selectedModel = localStorage.getItem('lucky5_model') || 'gemini-2.5-flash';
+    let messages = [];
+
+    // Meeting Room State
+    let ttsEnabled = true;
+    let isListening = false;
+    let recognition = null;
+    let meetingTimerInterval = null;
+    let meetingSeconds = 0;
+    let transcriptOpen = false;
+    let activeSpeakerId = null;
+
+    const AGENT_VOICE_PARAMS = {
+      troy: { pitch: 0.95, rate: 1.0 },
+      alex: { pitch: 1.12, rate: 1.06 },
+      max:  { pitch: 0.9,  rate: 1.02 },
+      zia:  { pitch: 1.22, rate: 1.02 },
+      drew: { pitch: 0.85, rate: 1.05 }
+    };
+
+    // ==============================
+    // LIVING ISOMETRIC OFFICE ENGINE
+    // ==============================
+    let autonomousMode = true;
+    let isoCanvas, isoCtx;
+    let dustMotes = [];
+    let animFrameId = null;
+    let lastTime = 0;
+
+    // Points of interest inside the isometric office (920x560 coordinate space)
+    const OFFICE_SPOTS = {
+      bookshelfLeft:  { x: 365, y: 245, label: 'Browsing research books' },
+      bookshelfRight: { x: 705, y: 270, label: 'Pulling reference book' },
+      whiteboard:     { x: 605, y: 240, label: 'Analyzing whiteboard charts' },
+      coffee:         { x: 185, y: 318, label: 'Taking a coffee break' },
+      lounge:         { x: 460, y: 472, label: 'Quick breather' },
+      huddleCenter:   { x: 460, y: 350, label: 'Team huddle!' }
+    };
+
+    const AGENT_STATES = {};
+    AGENTS.forEach((a, idx) => {
+      AGENT_STATES[a.id] = {
+        x: a.deskX - 10,
+        y: a.deskY - 10,
+        targetX: a.deskX - 10,
+        targetY: a.deskY - 10,
+        state: 'desk', // 'desk' | 'walking' | 'action' | 'working' | 'huddle'
+        bubble: a.idleStatus,
+        timer: 2.5 + idx * 1.4,
+        walkPhase: 0,
+        facing: 1,
+        hasCoffee: false
+      };
+    });
+
+    function initDustMotes() {
+      dustMotes = [];
+      for (let i = 0; i < 28; i++) {
+        dustMotes.push({
+          x: 110 + Math.random() * 440,
+          y: 120 + Math.random() * 310,
+          r: 1 + Math.random() * 2,
+          vx: 4 + Math.random() * 8,
+          vy: 2 + Math.random() * 6,
+          alpha: 0.15 + Math.random() * 0.35
+        });
+      }
+    }
+
+    function initIsoOffice() {
+      isoCanvas = document.getElementById('isoCanvas');
+      if (!isoCanvas) return;
+      isoCtx = isoCanvas.getContext('2d');
+      initDustMotes();
+
+      isoCanvas.addEventListener('click', (e) => {
+        const rect = isoCanvas.getBoundingClientRect();
+        const scaleX = isoCanvas.width / rect.width;
+        const scaleY = isoCanvas.height / rect.height;
+        const mx = (e.clientX - rect.left) * scaleX;
+        const my = (e.clientY - rect.top) * scaleY;
+
+        let closest = null;
+        let minDist = 52;
+        AGENTS.forEach(a => {
+          const st = AGENT_STATES[a.id];
+          const dx = mx - st.x;
+          const dy = my - (st.y - 12);
+          const d = Math.hypot(dx, dy);
+          if (d < minDist) {
+            minDist = d;
+            closest = a;
+          } else {
+            const dDesk = Math.hypot(mx - a.deskX, my - a.deskY);
+            if (dDesk < minDist) {
+              minDist = dDesk;
+              closest = a;
+            }
+          }
+        });
+        if (closest) {
+          selectAgent(closest.id);
+        }
+      });
+
+      lastTime = performance.now();
+      if (animFrameId) cancelAnimationFrame(animFrameId);
+      animFrameId = requestAnimationFrame(officeLoop);
+    }
+
+    function toggleAutonomous() {
+      autonomousMode = !autonomousMode;
+      const btn = document.getElementById('autonomousBtn');
+      const status = document.getElementById('autonomousStatus');
+      if (autonomousMode) {
+        btn.textContent = '🤖 Auto: ON';
+        btn.className = 'px-2.5 py-1 rounded-lg bg-emerald-700/80 hover:bg-emerald-600 text-white font-semibold border border-emerald-500/40 transition active:scale-95';
+        if (status) status.textContent = '• Autonomous';
+      } else {
+        btn.textContent = '⏸ Auto: PAUSED';
+        btn.className = 'px-2.5 py-1 rounded-lg bg-slate-700 hover:bg-slate-600 text-slate-200 font-semibold border border-slate-500/40 transition active:scale-95';
+        if (status) status.textContent = '• Seated';
+        AGENTS.forEach(a => sendAgentToSpot(a.id, a.deskX - 10, a.deskY - 10, 'desk', a.idleStatus));
+      }
+    }
+
+    function callOfficeHuddle() {
+      const offsets = [
+        { x: -64, y: -12 }, { x: 0, y: -36 }, { x: 64, y: -12 }, { x: -38, y: 32 }, { x: 38, y: 32 }
+      ];
+      AGENTS.forEach((a, i) => {
+        const tx = OFFICE_SPOTS.huddleCenter.x + offsets[i].x;
+        const ty = OFFICE_SPOTS.huddleCenter.y + offsets[i].y;
+        sendAgentToSpot(a.id, tx, ty, 'huddle', 'Joining huddle!');
+      });
+    }
+
+    function sendAgentToSpot(agentId, tx, ty, nextState, bubbleText) {
+      const st = AGENT_STATES[agentId];
+      if (!st) return;
+      st.targetX = tx;
+      st.targetY = ty;
+      st.facing = tx >= st.x ? 1 : -1;
+      st.nextState = nextState;
+      st.state = 'walking';
+      st.hasCoffee = (nextState === 'coffee');
+      if (bubbleText) st.bubble = bubbleText;
+    }
+
+    function pickAutonomousActivity(a) {
+      const roll = Math.random();
+      if (roll < 0.36) {
+        sendAgentToSpot(a.id, a.deskX - 10, a.deskY - 10, 'desk', a.idleStatus);
+        return 6 + Math.random() * 5;
+      } else if (roll < 0.56) {
+        const spot = (a.id === 'zia' || Math.random() < 0.6) ? OFFICE_SPOTS.bookshelfLeft : OFFICE_SPOTS.bookshelfRight;
+        sendAgentToSpot(a.id, spot.x + (Math.random() * 18 - 9), spot.y + (Math.random() * 10 - 5), 'action', spot.label);
+        return 4.5 + Math.random() * 3.5;
+      } else if (roll < 0.72) {
+        sendAgentToSpot(a.id, OFFICE_SPOTS.whiteboard.x + (Math.random() * 26 - 13), OFFICE_SPOTS.whiteboard.y, 'action', 'Analyzing whiteboard');
+        return 4.5 + Math.random() * 3.5;
+      } else if (roll < 0.86) {
+        sendAgentToSpot(a.id, OFFICE_SPOTS.coffee.x + (Math.random() * 16 - 8), OFFICE_SPOTS.coffee.y + 8, 'coffee', 'Coffee break ☕');
+        return 4 + Math.random() * 3;
+      } else {
+        const peers = AGENTS.filter(p => p.id !== a.id);
+        const peer = peers[Math.floor(Math.random() * peers.length)];
+        sendAgentToSpot(a.id, peer.deskX + 34, peer.deskY + 12, 'action', `Chatting w/ ${peer.name}`);
+        return 4.2 + Math.random() * 3;
+      }
+    }
+
+    function updateOfficeSimulation(dt) {
+      // Update dust motes in sunbeams
+      dustMotes.forEach(m => {
+        m.x += m.vx * dt;
+        m.y += m.vy * dt;
+        if (m.x > 620 || m.y > 460) {
+          m.x = 120 + Math.random() * 160;
+          m.y = 120 + Math.random() * 120;
+        }
+      });
+
+      AGENTS.forEach(a => {
+        const st = AGENT_STATES[a.id];
+        if (st.state === 'walking') {
+          const dx = st.targetX - st.x;
+          const dy = st.targetY - st.y;
+          const dist = Math.hypot(dx, dy);
+          const speed = 64; // px/sec
+          if (dist < 4) {
+            st.x = st.targetX;
+            st.y = st.targetY;
+            st.state = st.nextState || 'desk';
+            st.walkPhase = 0;
+          } else {
+            st.x += (dx / dist) * speed * dt;
+            st.y += (dy / dist) * speed * dt;
+            st.walkPhase += dt * 10;
+          }
+        } else if (st.state === 'working' || st.state === 'huddle') {
+          // Stay focused until task/huddle finishes
+        } else if (autonomousMode) {
+          st.timer -= dt;
+          if (st.timer <= 0) {
+            st.timer = pickAutonomousActivity(a);
+          }
+        }
+      });
+    }
+
+    function drawPoly(ctx, pts, fill, stroke, lw = 1.5) {
+      ctx.beginPath();
+      ctx.moveTo(pts[0][0], pts[0][1]);
+      for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+      ctx.closePath();
+      if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+      if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw; ctx.stroke(); }
+    }
+
+    function drawOfficeRoom(ctx, now) {
+      ctx.fillStyle = '#18110e';
+      ctx.fillRect(0, 0, 920, 560);
+
+      // Room outer platform thickness
+      drawPoly(ctx, [[80,315],[460,520],[460,542],[80,337]], '#2d1c13');
+      drawPoly(ctx, [[840,315],[460,520],[460,542],[840,337]], '#23150e');
+
+      // Walls
+      const lwGrad = ctx.createLinearGradient(80, 120, 460, 210);
+      lwGrad.addColorStop(0, '#5d3e2c'); lwGrad.addColorStop(1, '#3d281c');
+      drawPoly(ctx, [[80,120],[460,30],[460,210],[80,315]], lwGrad, '#2e1d14', 2);
+
+      const rwGrad = ctx.createLinearGradient(460, 30, 840, 210);
+      rwGrad.addColorStop(0, '#4e3324'); rwGrad.addColorStop(1, '#2f1d14');
+      drawPoly(ctx, [[460,30],[840,120],[840,315],[460,210]], rwGrad, '#2e1d14', 2);
+
+      // Checkered wooden floor
+      const cols = 12, rows = 12;
+      const top = { x: 460, y: 210 }, left = { x: 80, y: 315 }, right = { x: 840, y: 315 }, bot = { x: 460, y: 520 };
+      const lerp = (a, b, t) => a + (b - a) * t;
+      const bilerp = (u, v) => ({
+        x: lerp(lerp(top.x, right.x, u), lerp(left.x, bot.x, u), v),
+        y: lerp(lerp(top.y, right.y, u), lerp(left.y, bot.y, u), v)
+      });
+      for (let i = 0; i < cols; i++) {
+        for (let j = 0; j < rows; j++) {
+          const p1 = bilerp(i/cols, j/rows), p2 = bilerp((i+1)/cols, j/rows);
+          const p3 = bilerp((i+1)/cols, (j+1)/rows), p4 = bilerp(i/cols, (j+1)/rows);
+          const alt = (i + j) % 2 === 0;
+          drawPoly(ctx, [[p1.x,p1.y],[p2.x,p2.y],[p3.x,p3.y],[p4.x,p4.y]], alt ? '#b38254' : '#855832', '#4e321a', 0.7);
+        }
+      }
+
+      // Baseboards
+      ctx.beginPath(); ctx.moveTo(80,315); ctx.lineTo(460,210); ctx.lineTo(840,315);
+      ctx.strokeStyle = '#362216'; ctx.lineWidth = 6; ctx.stroke();
+
+      // Sunlit Windows on Left Wall
+      drawPoly(ctx, [[122,155],[190,137],[190,235],[122,253]], '#ffd993', '#3b2518', 4);
+      ctx.strokeStyle = '#6d4932'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(156,146); ctx.lineTo(156,244); ctx.moveTo(122,204); ctx.lineTo(190,186); ctx.stroke();
+      drawPoly(ctx, [[222,129],[286,112],[286,208],[222,225]], '#ffe1a8', '#3b2518', 4);
+      ctx.beginPath(); ctx.moveTo(254,121); ctx.lineTo(254,216); ctx.moveTo(222,177); ctx.lineTo(286,160); ctx.stroke();
+
+      // Diagonal golden sunbeams
+      const beamAlpha = 0.16 + Math.sin(now * 0.0012) * 0.04;
+      const sg1 = ctx.createLinearGradient(122, 180, 390, 410);
+      sg1.addColorStop(0, `rgba(255,220,130,${beamAlpha})`); sg1.addColorStop(1, 'rgba(255,220,130,0)');
+      drawPoly(ctx, [[122,253],[190,235],[410,385],[255,435]], sg1);
+      drawPoly(ctx, [[222,225],[286,208],[520,348],[380,390]], sg1);
+
+      // Whiteboard with charts on Right Wall
+      drawPoly(ctx, [[565,86],[710,122],[710,214],[565,176]], '#2c1d15');
+      drawPoly(ctx, [[571,92],[704,126],[704,207],[571,171]], '#f7f2e7', '#c9bba4', 2);
+      ctx.fillStyle = '#4f8ef7'; ctx.fillRect(590, 142, 10, 22);
+      ctx.fillStyle = '#f58a4b'; ctx.fillRect(606, 134, 10, 32);
+      ctx.fillStyle = '#3da36b'; ctx.fillRect(622, 126, 10, 42);
+      ctx.beginPath(); ctx.arc(672, 166, 18, 0, Math.PI*2); ctx.fillStyle = '#8b5cf6'; ctx.fill();
+      ctx.beginPath(); ctx.moveTo(672,166); ctx.arc(672,166,18,-Math.PI/2,0.2); ctx.closePath(); ctx.fillStyle = '#f59e0b'; ctx.fill();
+      ctx.beginPath(); ctx.moveTo(672,166); ctx.arc(672,166,18,0.2,2.1); ctx.closePath(); ctx.fillStyle = '#14b8a6'; ctx.fill();
+
+      // Tall Bookshelves
+      const bookCols = ['#dc2626','#2563eb','#16a34a','#d97706','#7c3aed','#0d9488','#e11d48'];
+      // Left Bookshelf
+      drawPoly(ctx, [[330,100],[412,78],[412,212],[330,234]], '#633c24', '#2c190e', 2);
+      drawPoly(ctx, [[412,78],[432,84],[432,218],[412,212]], '#462918', '#2c190e', 2);
+      for (let r = 0; r < 4; r++) {
+        const yb = 128 + r * 30;
+        ctx.strokeStyle = '#2f1b0f'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(334, yb); ctx.lineTo(408, yb - 20); ctx.stroke();
+        for (let b = 0; b < 7; b++) {
+          ctx.fillStyle = bookCols[(b*3+r)%bookCols.length];
+          ctx.fillRect(338 + b*9.5, yb - b*2.6 - (14 + ((b+r)%3)*3), 7, 14 + ((b+r)%3)*3);
+        }
+      }
+      // Right Bookshelf
+      drawPoly(ctx, [[730,128],[805,148],[805,286],[730,266]], '#593520', '#2c190e', 2);
+      drawPoly(ctx, [[710,134],[730,128],[730,266],[710,272]], '#402415', '#2c190e', 2);
+      for (let r = 0; r < 4; r++) {
+        const yb = 156 + r * 30;
+        ctx.strokeStyle = '#2f1b0f'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(734, yb); ctx.lineTo(801, yb + 18); ctx.stroke();
+        for (let b = 0; b < 6; b++) {
+          ctx.fillStyle = bookCols[(b*2+r+1)%bookCols.length];
+          ctx.fillRect(738 + b*10, yb + b*2.6 - (14 + ((b+r)%3)*3), 7.2, 14 + ((b+r)%3)*3);
+        }
+      }
+
+      // Coffee / Pantry Station (left edge)
+      drawPoly(ctx, [[135,288],[195,270],[215,284],[155,302]], '#8c5a38', '#361f12', 1.5);
+      drawPoly(ctx, [[135,288],[155,302],[155,326],[135,312]], '#59351f', '#361f12', 1.2);
+      drawPoly(ctx, [[155,302],[215,284],[215,308],[155,326]], '#4a2b18', '#361f12', 1.2);
+      // Coffee machine
+      ctx.fillStyle = '#27272a'; ctx.fillRect(160, 266, 20, 22);
+      ctx.fillStyle = '#ef4444'; ctx.fillRect(164, 270, 4, 4);
+
+      // Cozy Lounge Rug in front center
+      drawPoly(ctx, [[405,462],[460,434],[515,462],[460,490]], '#5c3c4f', '#3f2836', 2);
+
+      // Potted Plants
+      [[105,295],[808,305]].forEach(([px,py]) => {
+        ctx.fillStyle = 'rgba(20,12,8,0.45)';
+        ctx.beginPath(); ctx.ellipse(px, py+28, 16, 7, 0, 0, Math.PI*2); ctx.fill();
+        drawPoly(ctx, [[px-11,py+6],[px+11,py+6],[px+8,py+28],[px-8,py+28]], '#a85636', '#3d1e12', 1.4);
+        ctx.fillStyle = '#3a7d44'; ctx.beginPath(); ctx.arc(px, py-14, 15, 0, Math.PI*2); ctx.fill();
+        ctx.fillStyle = '#4a9454'; ctx.beginPath(); ctx.arc(px-10, py-7, 10, 0, Math.PI*2); ctx.fill();
+        ctx.fillStyle = '#2d6636'; ctx.beginPath(); ctx.arc(px+10, py-8, 10, 0, Math.PI*2); ctx.fill();
+        ctx.fillStyle = '#56a861'; ctx.beginPath(); ctx.arc(px+1, py-23, 9, 0, Math.PI*2); ctx.fill();
+      });
+    }
+
+    function drawDesk(ctx, a, isSelected, now) {
+      const { deskX: x, deskY: y } = a;
+      ctx.save();
+      ctx.translate(x, y);
+
+      // Soft floor shadow
+      ctx.fillStyle = 'rgba(20,12,8,0.45)';
+      ctx.beginPath(); ctx.ellipse(0, 30, 58, 22, 0, 0, Math.PI*2); ctx.fill();
+
+      // Selection ring
+      if (isSelected) {
+        ctx.strokeStyle = a.badgeBg; ctx.lineWidth = 3;
+        ctx.setLineDash([6,4]);
+        ctx.beginPath(); ctx.ellipse(0, 24, 54, 20, 0, 0, Math.PI*2); ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      // Warm lamp glow
+      const glowAlpha = 0.24 + Math.sin(now * 0.003 + x) * 0.06;
+      const lg = ctx.createRadialGradient(28, -8, 2, 28, -8, 42);
+      lg.addColorStop(0, `rgba(255,214,102,${glowAlpha})`); lg.addColorStop(1, 'rgba(255,180,60,0)');
+      ctx.fillStyle = lg;
+      ctx.beginPath(); ctx.ellipse(28, -8, 42, 30, 0, 0, Math.PI*2); ctx.fill();
+
+      // Desk legs & body
+      drawPoly(ctx, [[-42,6],[-36,9],[-36,34],[-42,31]], '#4f2f1c');
+      drawPoly(ctx, [[36,9],[42,6],[42,31],[36,34]], '#3e2415');
+      drawPoly(ctx, [[-46,0],[0,24],[0,34],[-46,10]], '#704328', '#361f12', 1.2);
+      drawPoly(ctx, [[46,0],[0,24],[0,34],[46,10]], '#59351f', '#361f12', 1.2);
+      drawPoly(ctx, [[0,-24],[48,0],[0,24],[-48,0]], '#a66d42', '#3d2415', 1.5);
+
+      // Detailed Monitor (dual monitor for Drew!)
+      if (a.id === 'drew') {
+        ctx.fillStyle = '#d9cbb8'; ctx.fillRect(-24, -30, 21, 16);
+        ctx.fillStyle = '#0f172a'; ctx.fillRect(-22, -28, 17, 12);
+        ctx.fillStyle = '#38bdf8'; ctx.fillRect(-19, -24, 10, 2);
+        ctx.fillStyle = '#d9cbb8'; ctx.fillRect(-1, -30, 21, 16);
+        ctx.fillStyle = '#0f172a'; ctx.fillRect(1, -28, 17, 12);
+        ctx.fillStyle = '#4ade80'; ctx.fillRect(4, -24, 9, 2);
+      } else {
+        ctx.fillStyle = '#d9cbb8'; ctx.fillRect(-14, -32, 26, 19);
+        ctx.fillStyle = '#1e293b'; ctx.fillRect(-11, -29, 20, 13);
+        ctx.fillStyle = '#38bdf8'; ctx.fillRect(-8, -25, 11, 2);
+        ctx.fillStyle = '#a7f3d0'; ctx.fillRect(-8, -21, 8, 2);
+      }
+
+      // Cozy Desk Lamp
+      ctx.fillStyle = '#3a2c22'; ctx.beginPath(); ctx.ellipse(27, -2, 6, 2.8, 0, 0, Math.PI*2); ctx.fill();
+      ctx.strokeStyle = '#c89d54'; ctx.lineWidth = 2.2;
+      ctx.beginPath(); ctx.moveTo(27, -3); ctx.lineTo(27, -17); ctx.stroke();
+      drawPoly(ctx, [[19,-16],[35,-16],[31,-25],[23,-25]], '#f5c15d', '#5c3e18', 1.2);
+
+      // Name plate
+      ctx.fillStyle = '#1e1510'; ctx.strokeStyle = a.badgeBg; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.roundRect(-28, 32, 56, 17, 8); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#fef3e2'; ctx.font = '700 10px Inter, sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText(a.name, 0, 44);
+      ctx.restore();
+    }
+
+    function drawAgentCharacter(ctx, a, st, now) {
+      const walking = st.state === 'walking';
+      const bob = walking ? Math.abs(Math.sin(st.walkPhase)) * -4 : (st.state === 'working' ? Math.sin(now * 0.015) * -2.2 : Math.sin(now * 0.003 + a.deskX) * -1.4);
+
+      ctx.save();
+      ctx.translate(st.x, st.y + bob);
+
+      // Shadow
+      ctx.fillStyle = 'rgba(0,0,0,0.35)';
+      ctx.beginPath(); ctx.ellipse(0, 14 - bob, 11, 4.5, 0, 0, Math.PI*2); ctx.fill();
+
+      // Legs (swinging when walking)
+      const legSwing = walking ? Math.sin(st.walkPhase) * 4 : 0;
+      ctx.strokeStyle = '#1f2937'; ctx.lineWidth = 4; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(-4, 6); ctx.lineTo(-4 + legSwing, 14); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(4, 6); ctx.lineTo(4 - legSwing, 14); ctx.stroke();
+
+      // Body / Shirt
+      ctx.fillStyle = a.shirt; ctx.strokeStyle = a.shirtDark; ctx.lineWidth = 1.3;
+      ctx.beginPath();
+      ctx.roundRect(-10, -8, 20, 16, 6);
+      ctx.fill(); ctx.stroke();
+
+      // Coffee mug if taking a break
+      if (st.hasCoffee) {
+        ctx.fillStyle = '#fef3c7'; ctx.fillRect(9, -1, 6, 7);
+      }
+
+      // Head
+      ctx.fillStyle = a.skin; ctx.strokeStyle = '#3d2415'; ctx.lineWidth = 1.1;
+      ctx.beginPath(); ctx.arc(0, -16, 9.5, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+
+      // Hair
+      ctx.fillStyle = a.hair;
+      ctx.beginPath(); ctx.arc(0, -18, 9.6, Math.PI, Math.PI*2); ctx.fill();
+
+      // Eyes
+      ctx.fillStyle = '#1e1510';
+      ctx.beginPath(); ctx.arc(-3, -15.5, 1.2, 0, Math.PI*2); ctx.arc(3, -15.5, 1.2, 0, Math.PI*2); ctx.fill();
+      if (a.glasses) {
+        ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 1;
+        ctx.strokeRect(-6, -18, 5, 4); ctx.strokeRect(1, -18, 5, 4);
+      }
+
+      ctx.restore();
+    }
+
+    function drawSpeechBubble(ctx, st) {
+      const text = st.bubble || '';
+      if (!text) return;
+      ctx.save();
+      ctx.font = '700 10.2px Inter, sans-serif';
+      const w = Math.max(92, Math.min(168, ctx.measureText(text).width + 20));
+      const x = st.x;
+      const y = st.y - 48;
+
+      ctx.shadowColor = 'rgba(0,0,0,0.45)';
+      ctx.shadowBlur = 8; ctx.shadowOffsetY = 3;
+      ctx.fillStyle = '#fcf7ef'; ctx.strokeStyle = '#4a3121'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.roundRect(x - w/2, y - 16, w, 24, 8); ctx.fill(); ctx.stroke();
+      ctx.shadowColor = 'transparent';
+
+      // Tail
+      ctx.beginPath(); ctx.moveTo(x - 5, y + 8); ctx.lineTo(x + 5, y + 8); ctx.lineTo(x, y + 14); ctx.closePath();
+      ctx.fillStyle = '#fcf7ef'; ctx.fill();
+
+      ctx.fillStyle = '#2c1b12'; ctx.textAlign = 'center';
+      ctx.fillText(text, x, y - 0.5, w - 12);
+      ctx.restore();
+    }
+
+    function officeLoop(now) {
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+
+      if (currentView === 'office' && isoCtx) {
+        updateOfficeSimulation(dt);
+        drawOfficeRoom(isoCtx, now);
+
+        // Dust motes floating in sunbeams
+        dustMotes.forEach(m => {
+          isoCtx.fillStyle = `rgba(255,244,200,${m.alpha})`;
+          isoCtx.beginPath(); isoCtx.arc(m.x, m.y, m.r, 0, Math.PI*2); isoCtx.fill();
+        });
+
+        // Draw desks & moving agents sorted by Y depth
+        const renderList = [];
+        AGENTS.forEach(a => {
+          renderList.push({ y: a.deskY, type: 'desk', a });
+          renderList.push({ y: AGENT_STATES[a.id].y + 8, type: 'agent', a });
+        });
+        renderList.sort((p, q) => p.y - q.y);
+
+        renderList.forEach(item => {
+          if (item.type === 'desk') {
+            drawDesk(isoCtx, item.a, currentMode === 'single' && item.a.id === selectedAgentId, now);
+          } else {
+            drawAgentCharacter(isoCtx, item.a, AGENT_STATES[item.a.id], now);
+          }
+        });
+
+        // Floating speech bubbles always on top
+        AGENTS.forEach(a => drawSpeechBubble(isoCtx, AGENT_STATES[a.id]));
+      }
+
+      animFrameId = requestAnimationFrame(officeLoop);
+    }
+
+    function renderAgentChips() {
+      const container = document.getElementById('agentChips');
+      container.innerHTML = AGENTS.map(a => {
+        const active = a.id === selectedAgentId && currentMode === 'single';
+        return `
+          <button onclick="selectAgent('${a.id}')" class="flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold transition active:scale-95 border ${active ? 'bg-[#3b2920] text-white border-amber-400 shadow-md' : 'bg-[#1a130f] text-amber-200/80 border-amber-900/50 hover:bg-[#2d2019]'}">
+            <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${a.shirt}"></span>
+            <span>${a.name}</span>
+            <span class="text-[10px] opacity-65 hidden sm:inline">${a.shortRole}</span>
+          </button>
+        `;
+      }).join('');
+    }
+
+    // ==============================
+    // INTERACTIONS & MODES
+    // ==============================
+    function setMode(mode) {
+      currentMode = mode;
+      const singleBtn = document.getElementById('modeSingleBtn');
+      const teamBtn = document.getElementById('modeTeamBtn');
+
+      if (mode === 'single') {
+        singleBtn.className = 'px-2.5 py-1.5 rounded-lg transition-all bg-amber-600 text-white shadow';
+        teamBtn.className = 'px-2.5 py-1.5 rounded-lg transition-all text-amber-200/75 hover:text-amber-100';
+      } else {
+        teamBtn.className = 'px-2.5 py-1.5 rounded-lg transition-all bg-amber-600 text-white shadow';
+        singleBtn.className = 'px-2.5 py-1.5 rounded-lg transition-all text-amber-200/75 hover:text-amber-100';
+      }
+      updateChatHeader();
+      renderAgentChips();
+      updateDeskSelectionRings();
+    }
+
+    function selectAgent(id) {
+      selectedAgentId = id;
+      if (currentMode === 'team') {
+        setMode('single');
+        return;
+      }
+      updateChatHeader();
+      renderAgentChips();
+      updateDeskSelectionRings();
+    }
+
+    function updateDeskSelectionRings() {
+      AGENTS.forEach(a => {
+        const el = document.getElementById(`desk-${a.id}`);
+        if (!el) return;
+        const ring = el.querySelector('.selection-ring');
+        if (currentMode === 'single' && a.id === selectedAgentId) {
+          el.classList.add('desk-selected');
+          if (ring) ring.setAttribute('opacity', '1');
+        } else {
+          el.classList.remove('desk-selected');
+          if (ring) ring.setAttribute('opacity', '0');
+        }
+      });
+    }
+
+    function updateChatHeader() {
+      const avatar = document.getElementById('chatAvatar');
+      const title = document.getElementById('chatTitle');
+      const sub = document.getElementById('chatSubtitle');
+
+      if (currentMode === 'team') {
+        avatar.style.background = 'linear-gradient(135deg, #f59e0b, #ea580c)';
+        avatar.textContent = '5';
+        title.textContent = 'Lucky 5 Team Mode';
+        sub.textContent = 'Max → Troy → Zia → Alex → Drew';
+      } else {
+        const a = AGENTS.find(x => x.id === selectedAgentId);
+        avatar.style.background = a.badgeBg;
+        avatar.textContent = a.name[0];
+        title.textContent = a.name;
+        sub.textContent = a.role;
+      }
+    }
+
+    function setAgentVisualState(agentId, working, customBubbleText) {
+      const a = AGENTS.find(x => x.id === agentId);
+      const st = AGENT_STATES[agentId];
+      if (!a || !st) return;
+
+      if (working) {
+        sendAgentToSpot(agentId, a.deskX - 10, a.deskY - 10, 'working', customBubbleText || a.workingStatus);
+      } else {
+        st.state = 'desk';
+        st.bubble = customBubbleText || a.idleStatus;
+        st.timer = 4.5 + Math.random() * 3;
+      }
+    }
+
+    // ==============================
+    // CHAT & MESSAGE HANDLING
+    // ==============================
+    function appendMessage({ sender, role, badgeBg, text, isUser = false }) {
+      messages.push({ sender, role, badgeBg, text, isUser });
+      const feed = document.getElementById('chatFeed');
+      const div = document.createElement('div');
+
+      if (isUser) {
+        div.className = 'flex justify-end';
+        div.innerHTML = `
+          <div class="max-w-[86%] rounded-2xl rounded-br-md bg-gradient-to-br from-amber-600 to-orange-700 text-white px-3.5 py-2.5 text-sm shadow leading-relaxed whitespace-pre-wrap">${escapeHtml(text)}</div>
+        `;
+      } else {
+        div.className = 'flex items-start gap-2.5';
+        div.innerHTML = `
+          <div class="w-7 h-7 rounded-full flex items-center justify-center text-white font-bold text-xs shrink-0 mt-0.5 shadow" style="background:${badgeBg || '#b45309'}">${sender[0]}</div>
+          <div class="max-w-[86%] rounded-2xl rounded-tl-md bg-[#2b1f19] border border-amber-900/45 px-3.5 py-2.5 text-sm text-amber-50/95 shadow leading-relaxed">
+            <div class="flex items-center gap-1.5 mb-1">
+              <span class="font-bold text-xs text-amber-200">${escapeHtml(sender)}</span>
+              <span class="text-[10px] text-amber-300/60">${escapeHtml(role || '')}</span>
+            </div>
+            <div class="whitespace-pre-wrap text-[13px] sm:text-sm">${escapeHtml(text)}</div>
+          </div>
+        `;
+      }
+      feed.appendChild(div);
+      feed.scrollTop = feed.scrollHeight;
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function clearChat() {
+      messages = [];
+      document.getElementById('chatFeed').innerHTML = '';
+      appendMessage({
+        sender: 'Lucky 5',
+        role: 'Virtual Office',
+        badgeBg: '#d97706',
+        text: 'Welcome back sa Lucky 5 AI Office! 🎉\nPumili ng agent sa office o i-switch sa "Team 5" mode para pagtulungan nina Max, Troy, Zia, Alex, at Drew ang task mo.'
+      });
+    }
+
+    function useQuickPrompt(text) {
+      const input = document.getElementById('userInput');
+      input.value = text;
+      autoGrow(input);
+      input.focus();
+    }
+
+    function autoGrow(el) {
+      el.style.height = 'auto';
+      el.style.height = Math.min(el.scrollHeight, 112) + 'px';
+    }
+
+    function handleEnter(e) {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        handleSend(e);
+      }
+    }
+
+    async function handleSend(e) {
+      if (e) e.preventDefault();
+      if (isBusy) return;
+
+      const input = document.getElementById('userInput');
+      const text = input.value.trim();
+      if (!text) return;
+
+      input.value = '';
+      input.style.height = 'auto';
+      appendMessage({ sender: 'You', text, isUser: true });
+
+      isBusy = true;
+      updateSendState(true);
+
+      try {
+        if (currentMode === 'team') {
+          for (const id of TEAM_ORDER) {
+            const agent = AGENTS.find(a => a.id === id);
+            setAgentVisualState(agent.id, true);
+            const reply = await generateAgentReply(agent, text, true);
+            appendMessage({ sender: agent.name, role: agent.shortRole, badgeBg: agent.badgeBg, text: reply });
+            setAgentVisualState(agent.id, false, 'Done!');
+          }
+          // Reset bubbles back to idle after a short delay
+          setTimeout(() => {
+            AGENTS.forEach(a => setAgentVisualState(a.id, false, a.idleStatus));
+          }, 2600);
+        } else {
+          const agent = AGENTS.find(a => a.id === selectedAgentId);
+          setAgentVisualState(agent.id, true);
+          const reply = await generateAgentReply(agent, text, false);
+          appendMessage({ sender: agent.name, role: agent.shortRole, badgeBg: agent.badgeBg, text: reply });
+          setAgentVisualState(agent.id, false, 'Done!');
+          setTimeout(() => setAgentVisualState(agent.id, false, agent.idleStatus), 2400);
+        }
+      } catch (err) {
+        appendMessage({
+          sender: 'System',
+          role: 'Office Notice',
+          badgeBg: '#dc2626',
+          text: `Nagka-error sa request: ${err.message || err}. Paki-check ang API key mo sa Settings.`
+        });
+        AGENTS.forEach(a => setAgentVisualState(a.id, false, a.idleStatus));
+      } finally {
+        isBusy = false;
+        updateSendState(false);
+      }
+    }
+
+    function updateSendState(busy) {
+      const btn = document.getElementById('sendBtn');
+      btn.disabled = busy;
+      btn.classList.toggle('opacity-60', busy);
+    }
+
+    // ==============================
+    // LIVE GEMINI API ONLY (NO DEMO MODE)
+    // ==============================
+    async function generateAgentReply(agent, prompt, isTeamMode) {
+      if (!apiKey) {
+        openSettings();
+        throw new Error('API Key Required: Mag-save muna ng Gemini API key sa Settings para makapagsimula ang Lucky 5.');
+      }
+      return await callGeminiAPI(agent, prompt, isTeamMode);
+    }
+
+    async function callGeminiAPI(agent, prompt, isTeamMode) {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(selectedModel)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const teamInstruction = isTeamMode
+        ? ' Bahagi ka ng Lucky 5 Team Handoff (Max -> Troy -> Zia -> Alex -> Drew), kaya panatilihing maikli, specific sa role mo, at super helpful ang sagot (3-5 bullet points o maikling paragraph lang).'
+        : '';
+
+      const payload = {
+        systemInstruction: {
+          parts: [{ text: agent.systemPrompt + teamInstruction }]
+        },
+        contents: [{
+          role: 'user',
+          parts: [{ text: prompt }]
+        }]
+      };
+
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData?.error?.message || `HTTP ${res.status}`);
+      }
+
+      const data = await res.json();
+      const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (!text) throw new Error('Walang text response mula sa Gemini API.');
+      return text.trim();
+    }
+
+    // ==============================
+    // SETTINGS & CLIPBOARD
+    // ==============================
+    function openSettings() {
+      document.getElementById('apiKeyInput').value = apiKey;
+      document.getElementById('modelSelect').value = selectedModel;
+      document.getElementById('copyToast').classList.add('hidden');
+      const modal = document.getElementById('settingsModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeSettings() {
+      const modal = document.getElementById('settingsModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function saveSettings() {
+      apiKey = document.getElementById('apiKeyInput').value.trim();
+      selectedModel = document.getElementById('modelSelect').value;
+      localStorage.setItem('lucky5_api_key', apiKey);
+      localStorage.setItem('lucky5_model', selectedModel);
+      updateStatusBadge();
+      closeSettings();
+    }
+
+    function updateStatusBadge() {
+      const dot = document.getElementById('statusDot');
+      const txt = document.getElementById('statusText');
+      if (apiKey) {
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-400 inline-block';
+        txt.textContent = `Live Gemini • ${selectedModel}`;
+      } else {
+        dot.className = 'w-2 h-2 rounded-full bg-rose-400 inline-block';
+        txt.textContent = 'API Key Required';
+      }
+    }
+
+    function copyTeamPrompt() {
+      const promptText = `Act as "Lucky 5", my team of 5 AI Student Assistants. Always reply in natural Taglish/Tagalog. When I call one name, respond only as that agent. When I call "Lucky 5", respond as a coordinated team where each agent handles their role:
+1. Troy (Assignment Analyzer & Maker) - Calm, organized; breaks down instructions, rubrics, outlines, and drafts.
+2. Alex (Project Designer & Digital Editor) - Creative, visual; suggests layouts, design concepts, video/CapCut edits, and paper/screen formats.
+3. Max (Schedule & Deadline Manager) - Reliable, structured; builds timelines, checklists, and anti-cram plans.
+4. Zia (Research & Fact-Checker) - Curious, thorough; summarizes topics, verifies facts, and lists references.
+5. Drew (Coding & Tech Expert) - Chill, practical; helps with code, debugging, apps, AI tools, and digital troubleshooting in beginner-friendly terms.`;
+
+      const ta = document.createElement('textarea');
+      ta.value = promptText;
+      ta.style.position = 'fixed';
+      ta.style.left = '-9999px';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        document.getElementById('copyToast').classList.remove('hidden');
+      } catch (e) {
+        console.error('Copy failed', e);
+      }
+      document.body.removeChild(ta);
+    }
+
+    // ==============================
+    // INIT
+    // ==============================
+    window.addEventListener('DOMContentLoaded', () => {
+      initIsoOffice();
+      renderAgentChips();
+      renderMeetingGrid();
+      updateChatHeader();
+      updateStatusBadge();
+      clearChat();
+      initSpeechRecognition();
+    });
+
+    // ==============================
+    // MEETING ROOM (ZOOM-STYLE)
+    // ==============================
+    function switchView(view) {
+      currentView = view;
+      const officeView = document.getElementById('officeView');
+      const meetingView = document.getElementById('meetingView');
+      const officeModeToggle = document.getElementById('officeModeToggle');
+      const viewOfficeBtn = document.getElementById('viewOfficeBtn');
+      const viewMeetingBtn = document.getElementById('viewMeetingBtn');
+
+      if (view === 'meeting') {
+        officeView.classList.add('hidden');
+        meetingView.classList.remove('hidden');
+        meetingView.classList.add('flex');
+        officeModeToggle.classList.add('hidden');
+
+        viewMeetingBtn.className = 'flex-1 sm:flex-initial px-3 py-1.5 rounded-lg transition-all bg-emerald-600 text-white shadow flex items-center justify-center gap-1.5';
+        viewOfficeBtn.className = 'flex-1 sm:flex-initial px-3 py-1.5 rounded-lg transition-all text-amber-200/75 hover:text-amber-100 flex items-center justify-center gap-1.5';
+
+        startMeetingTimer();
+        renderMeetingGrid();
+      } else {
+        stopSpeaking();
+        stopMic();
+        stopMeetingTimer();
+        meetingView.classList.add('hidden');
+        meetingView.classList.remove('flex');
+        officeView.classList.remove('hidden');
+        officeModeToggle.classList.remove('hidden');
+
+        viewOfficeBtn.className = 'flex-1 sm:flex-initial px-3 py-1.5 rounded-lg transition-all bg-amber-600 text-white shadow flex items-center justify-center gap-1.5';
+        viewMeetingBtn.className = 'flex-1 sm:flex-initial px-3 py-1.5 rounded-lg transition-all text-amber-200/75 hover:text-amber-100 flex items-center justify-center gap-1.5';
+      }
+    }
+
+    function startMeetingTimer() {
+      stopMeetingTimer();
+      meetingSeconds = 0;
+      const el = document.getElementById('meetingTimer');
+      el.textContent = '00:00';
+      meetingTimerInterval = setInterval(() => {
+        meetingSeconds++;
+        const m = String(Math.floor(meetingSeconds / 60)).padStart(2, '0');
+        const s = String(meetingSeconds % 60).padStart(2, '0');
+        el.textContent = `${m}:${s}`;
+      }, 1000);
+    }
+
+    function stopMeetingTimer() {
+      if (meetingTimerInterval) {
+        clearInterval(meetingTimerInterval);
+        meetingTimerInterval = null;
+      }
+    }
+
+    function renderMeetingGrid() {
+      const grid = document.getElementById('meetingGrid');
+      if (!grid) return;
+
+      const agentTiles = AGENTS.map(a => {
+        const isSpeaking = activeSpeakerId === a.id;
+        return `
+          <div id="tile-${a.id}" class="relative rounded-2xl overflow-hidden bg-gradient-to-br from-[#1f2430] to-[#13161f] border-2 ${isSpeaking ? 'tile-speaking' : 'border-slate-700/80'} aspect-video sm:aspect-[4/3] flex flex-col items-center justify-center p-2 transition-all shadow-lg">
+            <!-- Illustrated SVG Portrait -->
+            <svg viewBox="0 0 100 100" class="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-slate-900/60 border border-white/10 shadow-inner">
+              <circle cx="50" cy="50" r="48" fill="${a.shirtDark}" opacity="0.55" />
+              <path d="M18,92 C18,64 82,64 82,92 Z" fill="${a.shirt}" />
+              <circle cx="50" cy="44" r="20" fill="${a.skin}" />
+              <path d="M30,42 C30,18 70,18 70,42 C63,32 37,32 30,42 Z" fill="${a.hair}" />
+              <circle cx="43" cy="44" r="2.6" fill="#1e1510" />
+              <circle cx="57" cy="44" r="2.6" fill="#1e1510" />
+              <path d="M44,53 Q50,58 56,53" fill="none" stroke="#6b3e26" stroke-width="2" stroke-linecap="round" />
+            </svg>
+
+            <!-- Audio Waveform Top Right -->
+            <div class="absolute top-2 right-2 flex items-end gap-0.5 h-5 px-1.5 py-0.5 rounded-md bg-black/50">
+              <span class="waveform-bar"></span>
+              <span class="waveform-bar"></span>
+              <span class="waveform-bar"></span>
+              <span class="waveform-bar"></span>
+            </div>
+
+            <!-- Name & Role Badge -->
+            <div class="absolute bottom-2 left-2 right-2 flex items-center justify-between gap-1">
+              <div class="bg-black/65 backdrop-blur-sm px-2 py-0.5 rounded-lg min-w-0">
+                <p class="text-[11px] font-bold text-white leading-tight truncate">${a.name}</p>
+                <p class="text-[9px] text-slate-300 leading-tight truncate">${a.shortRole}</p>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      const userTile = `
+        <div id="tile-user" class="relative rounded-2xl overflow-hidden bg-gradient-to-br from-[#2b221d] to-[#1a1411] border-2 ${activeSpeakerId === 'user' ? 'tile-speaking' : 'border-amber-700/60'} aspect-video sm:aspect-[4/3] flex flex-col items-center justify-center p-2 shadow-lg">
+          <div class="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-gradient-to-br from-amber-500 to-orange-700 flex items-center justify-center text-white text-2xl font-extrabold shadow-lg border-2 border-amber-300/40">
+            R
+          </div>
+          <div class="absolute bottom-2 left-2 right-2 flex items-center justify-between gap-1">
+            <div class="bg-black/65 backdrop-blur-sm px-2 py-0.5 rounded-lg min-w-0">
+              <p class="text-[11px] font-bold text-amber-200 leading-tight truncate">You (Ronald)</p>
+              <p class="text-[9px] text-slate-300 leading-tight truncate">Host • Student</p>
+            </div>
+          </div>
+        </div>
+      `;
+
+      grid.innerHTML = agentTiles + userTile;
+    }
+
+    function setActiveSpeaker(id, speakerName, text, badgeBg) {
+      activeSpeakerId = id;
+      AGENTS.forEach(a => {
+        const el = document.getElementById(`tile-${a.id}`);
+        if (el) el.classList.toggle('tile-speaking', id === a.id);
+      });
+      const uEl = document.getElementById('tile-user');
+      if (uEl) uEl.classList.toggle('tile-speaking', id === 'user');
+
+      const capAvatar = document.getElementById('captionAvatar');
+      const capSpeaker = document.getElementById('captionSpeaker');
+      const capText = document.getElementById('captionText');
+      if (capAvatar && capSpeaker && capText) {
+        capAvatar.style.background = badgeBg || '#059669';
+        capAvatar.textContent = speakerName ? speakerName[0] : '5';
+        capSpeaker.textContent = speakerName || 'Lucky 5 Meeting';
+        capText.textContent = text || '';
+      }
+    }
+
+    function appendMeetingTranscript(sender, role, badgeBg, text, isUser = false) {
+      const feed = document.getElementById('meetingFeed');
+      if (!feed) return;
+      const div = document.createElement('div');
+      div.className = `rounded-xl p-2.5 border ${isUser ? 'bg-amber-900/25 border-amber-700/40 ml-4' : 'bg-slate-800/70 border-slate-700/60 mr-2'}`;
+      div.innerHTML = `
+        <div class="flex items-center gap-1.5 mb-1">
+          <span class="w-4 h-4 rounded-full text-[9px] font-bold text-white flex items-center justify-center shrink-0" style="background:${badgeBg || '#d97706'}">${sender[0]}</span>
+          <span class="font-bold text-slate-100">${escapeHtml(sender)}</span>
+          <span class="text-[10px] text-slate-400">${escapeHtml(role || '')}</span>
+        </div>
+        <p class="text-slate-200 leading-relaxed whitespace-pre-wrap">${escapeHtml(text)}</p>
+      `;
+      feed.appendChild(div);
+      feed.scrollTop = feed.scrollHeight;
+    }
+
+    function toggleTranscript() {
+      transcriptOpen = !transcriptOpen;
+      const drawer = document.getElementById('transcriptDrawer');
+      if (transcriptOpen) {
+        drawer.classList.remove('hidden');
+        drawer.classList.add('flex');
+      } else {
+        drawer.classList.add('hidden');
+        drawer.classList.remove('flex');
+      }
+    }
+
+    function toggleTTS() {
+      ttsEnabled = !ttsEnabled;
+      const btn = document.getElementById('ttsBtn');
+      const icon = document.getElementById('ttsIcon');
+      const label = document.getElementById('ttsLabel');
+      if (ttsEnabled) {
+        icon.textContent = '🔊';
+        label.textContent = 'Voice On';
+        btn.className = 'px-3.5 py-2 rounded-xl bg-emerald-700/80 hover:bg-emerald-600 border border-emerald-500/50 text-white text-xs font-semibold flex items-center gap-1.5 transition active:scale-95';
+      } else {
+        stopSpeaking();
+        icon.textContent = '🔇';
+        label.textContent = 'Muted';
+        btn.className = 'px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 text-xs font-semibold flex items-center gap-1.5 transition active:scale-95';
+      }
+    }
+
+    function speakText(agentId, text) {
+      return new Promise((resolve) => {
+        if (!ttsEnabled || !('speechSynthesis' in window)) {
+          setTimeout(resolve, Math.min(2600, Math.max(1200, text.length * 22)));
+          return;
+        }
+        try {
+          window.speechSynthesis.cancel();
+          const cleanText = text.replace(/[`*_#•]/g, '').slice(0, 320);
+          const utter = new SpeechSynthesisUtterance(cleanText);
+          const params = AGENT_VOICE_PARAMS[agentId] || { pitch: 1, rate: 1 };
+          utter.pitch = params.pitch;
+          utter.rate = params.rate;
+          utter.lang = 'en-PH';
+          utter.onend = () => resolve();
+          utter.onerror = () => resolve();
+          window.speechSynthesis.speak(utter);
+        } catch (e) {
+          resolve();
+        }
+      });
+    }
+
+    function stopSpeaking() {
+      if ('speechSynthesis' in window) {
+        try { window.speechSynthesis.cancel(); } catch (e) {}
+      }
+    }
+
+    function initSpeechRecognition() {
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) return;
+      recognition = new SR();
+      recognition.lang = 'en-PH';
+      recognition.interimResults = false;
+      recognition.maxAlternatives = 1;
+
+      recognition.onstart = () => {
+        isListening = true;
+        const btn = document.getElementById('micBtn');
+        const label = document.getElementById('micLabel');
+        btn.classList.add('mic-listening');
+        label.textContent = 'Listening...';
+        setActiveSpeaker('user', 'You (Ronald)', 'Nakikinig ang Lucky 5 team...', '#d97706');
+      };
+
+      recognition.onresult = (event) => {
+        const transcript = event.results[0][0].transcript;
+        document.getElementById('meetingInput').value = transcript;
+        runMeetingRound(transcript);
+      };
+
+      recognition.onerror = () => {
+        stopMic();
+      };
+
+      recognition.onend = () => {
+        stopMic();
+      };
+    }
+
+    function toggleMic() {
+      if (!recognition) {
+        setActiveSpeaker(null, 'Mic Notice', 'Hindi supported ng browser ang Speech Recognition. Gamitin na lang ang text box sa baba!', '#dc2626');
+        return;
+      }
+      if (isListening) {
+        stopMic();
+      } else {
+        stopSpeaking();
+        try { recognition.start(); } catch (e) {}
+      }
+    }
+
+    function stopMic() {
+      isListening = false;
+      const btn = document.getElementById('micBtn');
+      const label = document.getElementById('micLabel');
+      if (btn) btn.classList.remove('mic-listening');
+      if (label) label.textContent = 'Mic';
+      if (recognition) {
+        try { recognition.stop(); } catch (e) {}
+      }
+    }
+
+    function handleMeetingSend(e) {
+      if (e) e.preventDefault();
+      const input = document.getElementById('meetingInput');
+      const text = input.value.trim();
+      if (!text || isBusy) return;
+      input.value = '';
+      runMeetingRound(text);
+    }
+
+    function askEveryoneMeeting() {
+      if (isBusy) return;
+      const input = document.getElementById('meetingInput');
+      const prompt = input.value.trim() || 'Magbigay kayo ng quick status update at plan para matapos ko ang school tasks ko ngayong linggo!';
+      input.value = '';
+      runMeetingRound(prompt);
+    }
+
+    async function runMeetingRound(prompt) {
+      if (isBusy) return;
+      if (!apiKey) {
+        setActiveSpeaker(null, 'API Key Required', 'Mag-save muna ng Gemini API key sa Settings para makapag-meeting ang Lucky 5!', '#dc2626');
+        openSettings();
+        return;
+      }
+      isBusy = true;
+      stopSpeaking();
+
+      setActiveSpeaker('user', 'You (Ronald)', prompt, '#d97706');
+      appendMeetingTranscript('You (Ronald)', 'Host', '#d97706', prompt, true);
+      appendMessage({ sender: 'You (Ronald)', text: prompt, isUser: true });
+
+      try {
+        for (const id of TEAM_ORDER) {
+          const agent = AGENTS.find(a => a.id === id);
+          setActiveSpeaker(agent.id, `${agent.name} (${agent.shortRole})`, 'Nag-iisip ng sagot...', agent.badgeBg);
+          setAgentVisualState(agent.id, true, 'In meeting...');
+
+          const reply = await generateAgentReply(agent, prompt, true);
+          const conciseReply = reply.length > 260 ? reply.slice(0, 260) + '...' : reply;
+
+          setActiveSpeaker(agent.id, `${agent.name} (${agent.shortRole})`, conciseReply, agent.badgeBg);
+          appendMeetingTranscript(agent.name, agent.shortRole, agent.badgeBg, reply, false);
+          appendMessage({ sender: agent.name, role: agent.shortRole, badgeBg: agent.badgeBg, text: reply });
+
+          await speakText(agent.id, conciseReply);
+          setAgentVisualState(agent.id, false, agent.idleStatus);
+        }
+        setActiveSpeaker(null, 'Lucky 5 Meeting Ready', 'Tapos na ang round! Mag-type o i-tap ang Mic para sumagot.', '#059669');
+      } catch (err) {
+        setActiveSpeaker(null, 'Meeting Notice', `May error: ${err.message || err}.`, '#dc2626');
+      } finally {
+        isBusy = false;
+      }
+    }
+  </script>
+</body>
+</html>
